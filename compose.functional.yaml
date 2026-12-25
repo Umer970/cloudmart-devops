@@ -1,0 +1,17 @@
+services:
+  functional-tests:
+    build:
+      context: .
+      dockerfile: tests/functional/Dockerfile
+    image: cloudmart-functional-tests:dev
+    environment:
+      BASE_URL: http://frontend:5000
+    user: "${TEST_UID:-1000}:${TEST_GID:-1000}"
+    volumes:
+      - ./reports/functional:/reports
+    depends_on:
+      frontend:
+        condition: service_healthy
+    networks:
+      - cloudmart-network
+    shm_size: "512mb"
