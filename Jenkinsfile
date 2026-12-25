@@ -170,15 +170,36 @@ pipeline {
                 }
             }
         }
+
+        stage('Kubernetes Deployment') {
+            steps {
+                sh '''
+                    set -eu
+
+                    bash scripts/deploy-kubernetes.sh "$IMAGE_VERSION"
+                '''
+            }
+        }
+
+        stage('Deployment Verification') {
+            steps {
+                sh '''
+                    set -eu
+
+                    bash scripts/verify-kubernetes.sh
+                '''
+            }
+        }
+
     }
 
     post {
         success {
-            echo 'CloudMart CI pipeline completed successfully.'
+            echo 'CloudMart CI/CD pipeline completed successfully.'
         }
 
         failure {
-            echo 'CloudMart CI pipeline failed.'
+            echo 'CloudMart CI/CD pipeline failed.'
         }
 
         always {

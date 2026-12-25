@@ -1,0 +1,72 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: product
+  namespace: devops-lab
+  labels:
+    app: product
+    app.kubernetes.io/part-of: cloudmart
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: product
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  template:
+    metadata:
+      labels:
+        app: product
+        app.kubernetes.io/part-of: cloudmart
+    spec:
+      containers:
+        - name: product
+          image: umer131/cloudmart-product:v1.0.4
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 5001
+          envFrom:
+            - configMapRef:
+                name: cloudmart-config
+            - secretRef:
+                name: cloudmart-db-secret
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "64Mi"
+            limits:
+              cpu: "400m"
+              memory: "256Mi"
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: 5001
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 5001
+            initialDelaySeconds: 10
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: product
+  namespace: devops-lab
+  labels:
+    app: product
+    app.kubernetes.io/part-of: cloudmart
+spec:
+  type: ClusterIP
+  selector:
+    app: product
+  ports:
+    - name: http
+      port: 5001
+      targetPort: 5001
