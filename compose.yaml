@@ -1,0 +1,95 @@
+services:
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: cloudmart
+      POSTGRES_USER: cloudmart
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Database password required}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cloudmart -d cloudmart"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+    restart: unless-stopped
+    networks:
+      - cloudmart-network
+
+  product:
+    build: ./services/product
+    image: cloudmart-product:dev
+    environment:
+      DB_HOST: postgres
+      DB_NAME: cloudmart
+      DB_USER: cloudmart
+      DB_PASSWORD: ${DB_PASSWORD}
+    ports:
+      - "127.0.0.1:5001:5001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5001/ready', timeout=5)"]
+      interval: 10s
+      timeout: 6s
+      retries: 5
+    restart: unless-stopped
+    networks:
+      - cloudmart-network
+
+  order:
+    build: ./services/order
+    image: cloudmart-order:dev
+    environment:
+      DB_HOST: postgres
+      DB_NAME: cloudmart
+      DB_USER: cloudmart
+      DB_PASSWORD: ${DB_PASSWORD}
+      PRODUCT_URL: http://product:5001
+    ports:
+      - "127.0.0.1:5002:5002"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      product:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5002/ready', timeout=5)"]
+      interval: 10s
+      timeout: 6s
+      retries: 5
+    restart: unless-stopped
+    networks:
+      - cloudmart-network
+
+  frontend:
+    build: ./services/frontend
+    image: cloudmart-frontend:dev
+    environment:
+      PRODUCT_URL: http://product:5001
+      ORDER_URL: http://order:5002
+    ports:
+      - "127.0.0.1:5000:5000"
+    depends_on:
+      product:
+        condition: service_healthy
+      order:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/health', timeout=5)"]
+      interval: 10s
+      timeout: 6s
+      retries: 5
+    restart: unless-stopped
+    networks:
+      - cloudmart-network
+
+volumes:
+  postgres-data:
+
+networks:
+  cloudmart-network:
+    driver: bridge

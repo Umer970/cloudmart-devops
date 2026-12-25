@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CloudMart | DevOps Store</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    background: #f4f6fa;
+    font-family: Arial, sans-serif;
+    color: #172033;
+}
+
+header {
+    background: #101828;
+    color: white;
+    padding: 30px 6%;
+}
+
+header h1 { margin: 0; font-size: 30px; }
+header p { color: #aab7cc; }
+
+main {
+    max-width: 1200px;
+    margin: auto;
+    padding: 30px 20px;
+}
+
+.status {
+    background: #dcfce7;
+    color: #166534;
+    padding: 12px;
+    border-radius: 8px;
+    margin-bottom: 25px;
+}
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 18px;
+}
+
+.card {
+    background: white;
+    padding: 22px;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+}
+
+.price {
+    font-size: 25px;
+    font-weight: bold;
+    color: #2563eb;
+}
+
+button {
+    background: #2563eb;
+    color: white;
+    border: none;
+    padding: 12px 18px;
+    border-radius: 6px;
+    cursor: pointer;
+}
+
+button:hover { background: #1d4ed8; }
+button:disabled { background: #94a3b8; }
+
+input, select {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    margin: 8px 0 16px;
+}
+
+.panel {
+    background: white;
+    padding: 24px;
+    border-radius: 12px;
+    margin-top: 30px;
+    overflow-x: auto;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+td, th {
+    text-align: left;
+    padding: 12px;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+footer {
+    text-align: center;
+    padding: 30px;
+    color: #64748b;
+}
+
+#message { padding: 12px 0; }
+</style>
+</head>
+
+<body>
+
+<header>
+    <h1>CloudMart</h1>
+    <p>Cloud-native microservices store | AWS EC2</p>
+</header>
+
+<main>
+
+<div class="status" id="status">Connecting to services...</div>
+
+<h2>Product Catalogue</h2>
+<div class="grid" id="products"></div>
+
+<section class="panel">
+    <h2>Place an Order</h2>
+
+    <form id="order-form">
+        <label for="customer">Customer Name</label>
+        <input id="customer" maxlength="100" required>
+
+        <label for="product">Select Product</label>
+        <select id="product" required></select>
+
+        <label for="quantity">Quantity</label>
+        <input id="quantity" type="number"
+               min="1" value="1" required>
+
+        <button id="submit-order" type="submit">
+            Place Order
+        </button>
+    </form>
+
+    <div id="message" role="status"></div>
+</section>
+
+<section class="panel">
+    <h2>Order History</h2>
+
+    <table>
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Customer</th>
+                <th>Product</th>
+                <th>Quantity</th>
+                <th>Total</th>
+            </tr>
+        </thead>
+        <tbody id="orders"></tbody>
+    </table>
+</section>
+
+</main>
+
+<footer>
+CloudMart | Docker · Kubernetes · Jenkins · PostgreSQL
+</footer>
+
+<script>
+const byId = id => document.getElementById(id);
+
+function element(tag, text, className) {
+    const node = document.createElement(tag);
+    node.textContent = text;
+    if (className) node.className = className;
+    return node;
+}
+
+async function getJSON(url, options) {
+    const response = await fetch(url, options);
+    const data = await response.json();
+
+    if (!response.ok) {
+        throw new Error(data.error || "Request failed");
+    }
+
+    return data;
+}
+
+async function loadProducts() {
+    const products = await getJSON("/api/products");
+
+    byId("products").replaceChildren();
+    byId("product").replaceChildren();
+
+    products.forEach(p => {
+        const card = element("article", "", "card");
+
+        card.append(
+            element("h3", p.name),
+            element("p", p.description),
+            element("p", "$" + Number(p.price).toFixed(2), "price"),
+            element("p", "Available stock: " + p.stock)
+        );
+
+        byId("products").append(card);
+
+        const option = element("option", p.name);
+        option.value = p.id;
+        option.disabled = p.stock === 0;
+        byId("product").append(option);
+    });
+}
+
+async function loadOrders() {
+    const orders = await getJSON("/api/orders");
+
+    byId("orders").replaceChildren();
+
+    orders.forEach(o => {
+        const row = document.createElement("tr");
+
+        [
+            o.id,
+            o.customer_name,
+            o.product_name,
+            o.quantity,
+            "$" + Number(o.total_price).toFixed(2)
+        ].forEach(value => {
+            row.append(element("td", value));
+        });
+
+        byId("orders").append(row);
+    });
+}
+
+byId("order-form").addEventListener("submit", async event => {
+    event.preventDefault();
+
+    const button = byId("submit-order");
+    button.disabled = true;
+
+    try {
+        const result = await getJSON("/api/orders", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({
+                customer_name: byId("customer").value,
+                product_id: Number(byId("product").value),
+                quantity: Number(byId("quantity").value)
+            })
+        });
+
+        byId("message").textContent = result.message;
+        byId("message").style.color = "green";
+
+        try {
+            await Promise.all([loadProducts(), loadOrders()]);
+        } catch {
+            byId("message").textContent =
+                "Order created. Refresh to update the catalogue.";
+        }
+
+    } catch (error) {
+        byId("message").textContent = error.message;
+        byId("message").style.color = "red";
+    } finally {
+        button.disabled = false;
+    }
+});
+
+async function initialize() {
+    try {
+        await Promise.all([loadProducts(), loadOrders()]);
+        byId("status").textContent =
+            "Frontend, Product and Order services responding";
+    } catch (error) {
+        byId("status").textContent = error.message;
+        byId("status").style.background = "#fee2e2";
+        byId("status").style.color = "#991b1b";
+    }
+}
+
+initialize();
+</script>
+
+</body>
+</html>
