@@ -1,0 +1,9 @@
+.git
+.env
+*.pem
+*.key
+**/__pycache__
+**/.pytest_cache
+**/.venv
+reports
+docs/screenshots
