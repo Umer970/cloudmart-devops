@@ -10,6 +10,14 @@ pipeline {
         timeout(time: 45, unit: 'MINUTES')
     }
 
+    parameters {
+        booleanParam(
+            name: 'CLEANUP_AFTER_BUILD',
+            defaultValue: false,
+            description: 'Remove CloudMart resources after successful deployment'
+        )
+    }
+
     triggers {
         githubPush()
     }
@@ -190,6 +198,39 @@ pipeline {
                 '''
             }
         }
+
+        stage('Automated Cleanup') {
+            when {
+                expression {
+                    return params.CLEANUP_AFTER_BUILD
+                }
+            }
+
+            steps {
+                sh '''
+                    set -eu
+
+                    mkdir -p reports/cleanup
+
+                    if CLEANUP_DELAY=60 bash scripts/cleanup.sh --execute > reports/cleanup/cleanup.log 2>&1; then
+                        cat reports/cleanup/cleanup.log
+                    else
+                        cat reports/cleanup/cleanup.log
+                        exit 1
+                    fi
+                '''
+            }
+
+            post {
+                always {
+                    archiveArtifacts(
+                        artifacts: 'reports/cleanup/**',
+                        allowEmptyArchive: true
+                    )
+                }
+            }
+        }
+
 
     }
 

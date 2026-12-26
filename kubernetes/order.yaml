@@ -62,6 +62,7 @@ metadata:
   labels:
     app: order
     app.kubernetes.io/part-of: cloudmart
+    monitoring: cloudmart
 spec:
   type: ClusterIP
   selector:

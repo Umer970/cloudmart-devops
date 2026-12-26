@@ -1,0 +1,19 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: cloudmart-microservices
+  namespace: monitoring
+  labels:
+    release: cloudmart-monitoring
+spec:
+  namespaceSelector:
+    matchNames:
+      - devops-lab
+  selector:
+    matchLabels:
+      monitoring: cloudmart
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 15s
+      scrapeTimeout: 10s

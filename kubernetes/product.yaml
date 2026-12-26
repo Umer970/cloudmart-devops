@@ -7,7 +7,6 @@ metadata:
     app: product
     app.kubernetes.io/part-of: cloudmart
 spec:
-  replicas: 1
   selector:
     matchLabels:
       app: product
@@ -62,6 +61,7 @@ metadata:
   labels:
     app: product
     app.kubernetes.io/part-of: cloudmart
+    monitoring: cloudmart
 spec:
   type: ClusterIP
   selector:
