@@ -50,6 +50,17 @@ kubectl delete namespace "$APP_NAMESPACE" \
 
 echo "===== REMOVING MONITORING ====="
 
+if kubectl get namespace "$MONITORING_NAMESPACE" >/dev/null 2>&1; then
+
+    echo "Removing Prometheus before its operator..."
+
+    kubectl delete prometheus         cloudmart-monitoring-kube-prometheus         -n "$MONITORING_NAMESPACE"         --ignore-not-found=true         --wait=true         --timeout=180s
+
+    echo "Prometheus custom resource cleanup completed."
+
+fi
+
+
 if helm status "$RELEASE" \
     -n "$MONITORING_NAMESPACE" >/dev/null 2>&1; then
 
@@ -88,4 +99,3 @@ echo " CLEANUP COMPLETED SUCCESSFULLY"
 echo "======================================"
 
 date -u
-
